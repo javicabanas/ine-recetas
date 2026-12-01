@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1d3557">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="INE recetas">
+<title>Recetario INE</title>
+<style>
+  :root {
+    --ink: #1b1b1f; --muted: #5c6370; --line: #dde1e7; --bg: #f6f7f9; --card: #fff;
+    --accent: #1d3557; --accent-ink: #fff; --chip: #e8edf5; --warn: #fff4e5; --note: #eef3ff; --tip: #ecf8ef;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --ink: #e9eaee; --muted: #a0a6b1; --line: #343842; --bg: #14161a; --card: #1e2127;
+            --chip: #2a2f3a; --warn: #3a2d1a; --note: #1f2a40; --tip: #1c3324; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  header { background: var(--accent); color: var(--accent-ink); padding: 12px 16px; position: sticky; top: 0; z-index: 2; }
+  header a { color: inherit; text-decoration: none; font-weight: 600; font-size: 18px; }
+  header small { opacity: .8; margin-left: 8px; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px; }
+  input[type=search] { width: 100%; padding: 10px 12px; font-size: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 16px; }
+  .chip { border: 1px solid var(--line); background: var(--chip); color: var(--ink); border-radius: 999px; padding: 4px 10px; font-size: 13px; cursor: pointer; }
+  .chip.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .card { display: block; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; color: inherit; text-decoration: none; }
+  .card h3 { margin: 0 0 4px; font-size: 16px; }
+  .figure { font-size: 22px; font-weight: 700; }
+  .meta { color: var(--muted); font-size: 13px; }
+  .tags span { display: inline-block; background: var(--chip); border-radius: 6px; padding: 1px 7px; font-size: 12px; margin: 6px 4px 0 0; }
+  article h1 { font-size: 22px; margin: 4px 0 8px; }
+  article h2 { font-size: 17px; margin: 20px 0 6px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  td, th { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; width: 38%; }
+  pre { background: var(--chip); padding: 10px 12px; border-radius: 8px; overflow-x: auto; font: 13px/1.45 var(--mono); white-space: pre-wrap; }
+  code { font-family: var(--mono); font-size: .92em; background: var(--chip); padding: 0 4px; border-radius: 4px; }
+  button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+  .callout { border-left: 4px solid var(--line); padding: 8px 12px; border-radius: 6px; margin: 8px 0; }
+  .callout.warning { background: var(--warn); border-color: #e59a2b; }
+  .callout.note { background: var(--note); border-color: #4a7bd0; }
+  .callout.tip, .callout.info { background: var(--tip); border-color: #3c9a5f; }
+  .callout b { display: block; font-size: 13px; text-transform: uppercase; letter-spacing: .03em; margin-bottom: 2px; }
+  .back { display: inline-block; margin-bottom: 8px; color: var(--muted); text-decoration: none; }
+  svg.series { width: 100%; height: 160px; display: block; }
+  .empty { color: var(--muted); text-align: center; padding: 40px 0; }
+  a { color: var(--accent); }
+  @media (prefers-color-scheme: dark) { a { color: #8fb3ff; } }
+</style>
+</head>
+<body>
+<header><a href="#">Recetario INE</a><small id="count"></small></header>
+<main id="app"><p class="empty">Cargando…</p></main>
+
+<script src="datos.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  const app = document.getElementById('app');
+  const state = { q: '', tag: '' };
+  let data = window.INE_DATOS || null;
+
+  // --- helpers -----------------------------------------------------------
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+  // Minimal Markdown: headings, paragraphs, lists, Obsidian callouts, code, links, bold.
+  function inline(s) {
+    s = esc(s);
+    s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+    s = s.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+    s = s.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
+    return s;
+  }
+  function md(text) {
+    const out = [];
+    const lines = text.split('\n');
+    let i = 0;
+    while (i < lines.length) {
+      const line = lines[i];
+      let m;
+      if (!line.trim()) { i++; continue; }
+      if ((m = line.match(/^(#{1,6})\s+(.*)/))) { const l = Math.min(m[1].length + 1, 4); out.push(`<h${l}>${inline(m[2])}</h${l}>`); i++; continue; }
+      if (line.startsWith('```')) {
+        const buf = []; i++;
+        while (i < lines.length && !lines[i].startsWith('```')) buf.push(lines[i++]);
+        i++; out.push(`<pre>${esc(buf.join('\n'))}</pre>`); continue;
+      }
+      if ((m = line.match(/^>\s*\[!(\w+)\]\s*(.*)/))) {
+        const kind = m[1].toLowerCase(); const buf = [m[2]]; i++;
+        while (i < lines.length && lines[i].startsWith('>')) buf.push(lines[i++].replace(/^>\s?/, ''));
+        out.push(`<div class="callout ${esc(kind)}"><b>${esc(m[1])}</b>${inline(buf.join(' '))}</div>`); continue;
+      }
+      if (/^\s*[-*]\s+/.test(line)) {
+        const buf = []; while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) buf.push(lines[i++].replace(/^\s*[-*]\s+/, ''));
+        out.push(`<ul>${buf.map(x => `<li>${inline(x)}</li>`).join('')}</ul>`); continue;
+      }
+      if (/^\s*\d+[.)]\s+/.test(line)) {
+        const buf = []; while (i < lines.length && /^\s*\d+[.)]\s+/.test(lines[i])) buf.push(lines[i++].replace(/^\s*\d+[.)]\s+/, ''));
+        out.push(`<ol>${buf.map(x => `<li>${inline(x)}</li>`).join('')}</ol>`); continue;
+      }
+      const buf = []; while (i < lines.length && lines[i].trim() && !/^(#|>|```|\s*[-*]\s|\s*\d+[.)]\s)/.test(lines[i])) buf.push(lines[i++]);
+      out.push(`<p>${inline(buf.join(' '))}</p>`);
+    }
+    return out.join('\n');
+  }
+
+  function mcpCall(q) {
+    const params = Object.entries(q.params || {}).map(([k, v]) => `  ${k}: ${v}`).join('\n');
+    return `Consulta INE\noperación: ${q.operation}\ntabla: ${q.table}\n${params ? 'filtros:\n' + params + '\n' : ''}fuente: ${q.source_url}`;
+  }
+
+  function sparkline(series) {
+    if (!series || series.length < 2) return '';
+    const W = 600, H = 160, P = 24;
+    const vals = series.map(p => p.value);
+    const min = Math.min(...vals), max = Math.max(...vals), span = (max - min) || 1;
+    const x = i => P + (i * (W - 2 * P)) / (series.length - 1);
+    const y = v => H - P - ((v - min) * (H - 2 * P)) / span;
+    const path = series.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ');
+    const zero = min < 0 && max > 0 ? `<line x1="${P}" x2="${W - P}" y1="${y(0)}" y2="${y(0)}" stroke="currentColor" stroke-opacity=".3" stroke-dasharray="4 4"/>` : '';
+    const last = series[series.length - 1], first = series[0];
+    return `<svg class="series" viewBox="0 0 ${W} ${H}" role="img" aria-label="Serie">
+      ${zero}<path d="${path}" fill="none" stroke="currentColor" stroke-width="2"/>
+      <text x="${P}" y="${H - 6}" font-size="12" fill="currentColor" opacity=".7">${esc(first.period)}</text>
+      <text x="${W - P}" y="${H - 6}" font-size="12" fill="currentColor" opacity=".7" text-anchor="end">${esc(last.period)}</text>
+      <text x="${W - P}" y="${y(last.value) - 6}" font-size="13" fill="currentColor" text-anchor="end">${esc(last.value)}</text>
+    </svg>`;
+  }
+
+  // --- views ---------------------------------------------------------------
+  function renderList() {
+    const all = data.queries;
+    const tags = [...new Set(all.flatMap(q => q.tags))].sort();
+    const nq = norm(state.q);
+    const shown = all.filter(q =>
+      (!state.tag || q.tags.includes(state.tag)) &&
+      (!nq || norm(q.title + ' ' + q.tags.join(' ') + ' ' + q.operation + ' ' + q.table).includes(nq)));
+
+    app.innerHTML = `
+      <input type="search" id="q" placeholder="Buscar consulta, etiqueta, operación…" value="${esc(state.q)}" autocomplete="off">
+      <div class="chips">${tags.map(t => `<button class="chip${t === state.tag ? ' on' : ''}" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+      ${shown.length ? shown.map(card).join('') : '<p class="empty">Sin resultados.</p>'}`;
+
+    const q = document.getElementById('q');
+    q.addEventListener('input', e => { state.q = e.target.value; const pos = q.selectionStart; renderList(); const nq2 = document.getElementById('q'); nq2.focus(); nq2.setSelectionRange(pos, pos); });
+    app.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => { state.tag = state.tag === b.dataset.tag ? '' : b.dataset.tag; renderList(); }));
+  }
+
+  function card(q) {
+    const s = q.summary || {};
+    return `<a class="card" href="#c-${esc(q.id)}">
+      <h3>${esc(q.title)}</h3>
+      ${s.value ? `<div class="figure">${esc(s.value)}</div>` : ''}
+      <div class="meta">${[s.change, s.period, q.period].filter(Boolean).map(esc).join(' · ')}</div>
+      <div class="tags">${q.tags.map(t => `<span>${esc(t)}</span>`).join('')}</div>
+    </a>`;
+  }
+
+  function renderDetail(id) {
+    const q = data.queries.find(x => x.id === id);
+    if (!q) { app.innerHTML = '<p class="empty">Consulta no encontrada. <a href="#">Volver</a></p>'; return; }
+    const s = q.summary || {};
+    const params = Object.entries(q.params || {});
+    app.innerHTML = `
+      <a class="back" href="#">← Todas las consultas</a>
+      <article>
+        <h1>${esc(q.title)}</h1>
+        ${s.value ? `<div class="figure">${esc(s.value)}</div>` : ''}
+        <div class="meta">${[s.change, s.period, q.period, 'actualizada ' + q.updatedAt].filter(Boolean).map(esc).join(' · ')}</div>
+        <div class="tags">${q.tags.map(t => `<span>${esc(t)}</span>`).join('')}</div>
+        ${sparkline(q.series)}
+        <h2>Ingredientes</h2>
+        <table>
+          <tr><th>Operación</th><td><code>${esc(q.operation)}</code></td></tr>
+          <tr><th>Tabla</th><td><code>${esc(q.table)}</code></td></tr>
+          ${params.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}
+        </table>
+        <div class="actions">
+          <button class="primary" id="copy">Copiar consulta</button>
+          <a href="${esc(q.source_url)}" target="_blank" rel="noopener"><button>Tabla oficial INE ↗</button></a>
+        </div>
+        <pre id="call">${esc(mcpCall(q))}</pre>
+        ${md(q.body)}
+      </article>`;
+    document.getElementById('copy').addEventListener('click', async () => {
+      const btn = document.getElementById('copy');
+      try { await navigator.clipboard.writeText(mcpCall(q)); btn.textContent = 'Copiado'; }
+      catch { btn.textContent = 'Selecciona y copia el bloque'; }
+      setTimeout(() => { btn.textContent = 'Copiar consulta'; }, 1500);
+    });
+    window.scrollTo(0, 0);
+  }
+
+  function route() {
+    if (!data) return;
+    document.getElementById('count').textContent = `${data.queries.length} consultas`;
+    const h = location.hash;
+    if (h.startsWith('#c-')) renderDetail(decodeURIComponent(h.slice(3)));
+    else renderList();
+  }
+
+  // --- boot ----------------------------------------------------------------
+  window.addEventListener('hashchange', route);
+  if (data) route();
+  else fetch('datos.json').then(r => r.json()).then(j => { data = j; route(); })
+    .catch(() => { app.innerHTML = '<p class="empty">No se pudo cargar datos.js / datos.json. Ejecuta <code>go run ./cmd/build</code>.</p>'; });
+})();
+</script>
+</body>
+</html>
