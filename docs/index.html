@@ -7,6 +7,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Consultas INE">
 <title>Consultas INE</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-180.png">
 <style>
   :root {
     --ink: #1b1b1f; --muted: #5c6370; --line: #dde1e7; --bg: #f6f7f9; --card: #fff;
@@ -132,7 +135,7 @@
       ${zero}<path d="${path}" fill="none" stroke="currentColor" stroke-width="2"/>
       <text x="${P}" y="${H - 6}" font-size="12" fill="currentColor" opacity=".7">${esc(first.period)}</text>
       <text x="${W - P}" y="${H - 6}" font-size="12" fill="currentColor" opacity=".7" text-anchor="end">${esc(last.period)}</text>
-      <text x="${W - P}" y="${y(last.value) - 6}" font-size="13" fill="currentColor" text-anchor="end">${esc(last.value)}</text>
+      <text x="${W - P}" y="${y(last.value) < H / 2 ? y(last.value) + 16 : y(last.value) - 8}" font-size="13" fill="currentColor" text-anchor="end">${esc(last.value)}</text>
     </svg>`;
   }
 
