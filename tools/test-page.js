@@ -6,7 +6,8 @@ const dom = new JSDOM(html, { runScripts: 'outside-only', url: 'https://example.
 const { window } = dom;
 window.scrollTo = () => {};
 window.eval(fs.readFileSync(dir + 'datos.js', 'utf8'));
-window.eval(html.match(/<script>([\s\S]*)<\/script>/)[1]);
+const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+window.eval(scripts[scripts.length - 1]);
 const doc = window.document;
 const datos = JSON.parse(fs.readFileSync(dir + 'datos.json', 'utf8'));
 const N = datos.queries.length;

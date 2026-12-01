@@ -61,7 +61,15 @@
 <header><a href="#">Consultas INE</a><small id="count"></small></header>
 <main id="app"><p class="empty">Cargando…</p></main>
 
-<script src="datos.js"></script>
+<script>
+  // Load the data file with a timestamp so browsers never serve a cached copy after a deploy.
+  (function () {
+    var s = document.createElement('script');
+    s.src = 'datos.js?v=' + Date.now();
+    s.onload = s.onerror = function () { window.dispatchEvent(new Event('datos-loaded')); };
+    document.head.appendChild(s);
+  })();
+</script>
 <script>
 (function () {
   'use strict';
@@ -213,9 +221,13 @@
 
   // --- boot ----------------------------------------------------------------
   window.addEventListener('hashchange', route);
-  if (data) route();
-  else fetch('datos.json').then(r => r.json()).then(j => { data = j; route(); })
-    .catch(() => { app.innerHTML = '<p class="empty">No se pudo cargar datos.js / datos.json. Ejecuta <code>go run ./cmd/build</code>.</p>'; });
+  function boot() {
+    data = window.INE_DATOS || null;
+    if (data) { route(); return; }
+    fetch('datos.json', { cache: 'no-store' }).then(r => r.json()).then(j => { data = j; route(); })
+      .catch(() => { app.innerHTML = '<p class="empty">No se pudo cargar datos.js / datos.json. Ejecuta <code>go run ./cmd/build</code>.</p>'; });
+  }
+  if (window.INE_DATOS) boot(); else window.addEventListener('datos-loaded', boot, { once: true });
 })();
 </script>
 </body>
