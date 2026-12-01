@@ -1,4 +1,4 @@
-# ine-recetas
+# ine-recetas — Consultas INE
 
 Recetario de consultas al INE. Cada consulta es una receta reproducible: qué se pregunta,
 dónde está el dato, cómo se obtiene con el [MCP oficial del INE](https://github.com/es-ine/mcp)
