@@ -22,6 +22,7 @@ assert(doc.querySelector('.empty') && doc.querySelector('.empty').textContent ==
 const q2 = doc.getElementById('q'); q2.value = 'VIVIENDA'; q2.dispatchEvent(new window.Event('input'));
 assert(doc.querySelectorAll('.card').length === datos.queries.filter(q => q.tags.includes('vivienda')).length, 'search is case/accent insensitive');
 
+const q3 = doc.getElementById('q'); q3.value = ''; q3.dispatchEvent(new window.Event('input'));
 const tag = first.tags[0];
 doc.querySelector(`.chip[data-tag="${tag}"]`).click();
 assert(doc.querySelector('.chip.on').dataset.tag === tag && doc.querySelectorAll('.card').length === datos.queries.filter(q => q.tags.includes(tag)).length, 'tag filter');
